@@ -37,58 +37,56 @@
 
 <form method="POST" action="/install" id="config-form">
 
-  <!-- Interface board -->
+  <!-- Adapter board: one choice, matching the install script's first menu.
+       1 = Adafruit Quality, 2 = Adafruit Convenience, 3 = Regular -->
   <div class="card mb-3 p-3">
     <div class="section-heading">RGB Matrix Interface Board</div>
     <div class="d-flex flex-column gap-2">
       <label class="card p-3 mb-0 d-flex flex-row align-items-start gap-3" style="cursor:pointer; box-shadow:none; border:1px solid #dee2e6 !important;">
-        <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="interface_type" value="1" checked>
+        <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="adapter_type" value="1">
         <div>
-          <div class="fw-semibold">Adafruit RGB Matrix Bonnet</div>
-          <div class="form-text">Compact add-on board, soldering not required</div>
+          <div class="fw-semibold">Adafruit Quality Mode</div>
+          <div class="form-text">Best display output. Requires soldering a jumper between GPIO4 and GPIO18 on the Bonnet or HAT, and disables onboard audio (USB audio adapters still work).</div>
         </div>
       </label>
-      <label class="card p-3 mb-0 d-flex flex-row align-items-start gap-3" style="cursor:pointer; box-shadow:none; border:1px solid #dee2e6 !important;" id="hat-label">
-        <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="interface_type" value="2" id="hat-radio">
+      <label class="card p-3 mb-0 d-flex flex-row align-items-start gap-3" style="cursor:pointer; box-shadow:none; border:1px solid #dee2e6 !important;">
+        <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="adapter_type" value="2" checked>
         <div>
-          <div class="fw-semibold">Adafruit RGB Matrix HAT + RTC</div>
-          <div class="form-text">Full HAT with real-time clock option</div>
+          <div class="fw-semibold">Adafruit Convenience Mode</div>
+          <div class="form-text">Audio works and no soldering is needed. Images on the LED matrix are slightly less steady. Recommended for most users.</div>
+        </div>
+      </label>
+      <label class="card p-3 mb-0 d-flex flex-row align-items-start gap-3" style="cursor:pointer; box-shadow:none; border:1px solid #dee2e6 !important;">
+        <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="adapter_type" value="3" id="regular-radio">
+        <div>
+          <div class="fw-semibold">Regular (Seengreat and similar)</div>
+          <div class="form-text">For boards wired to the standard HUB75 pinout, such as the Seengreat RGB Matrix Adapter Board. No soldering and no sound sacrifice.</div>
         </div>
       </label>
     </div>
-
-
   </div>
 
-  <!-- Display quality -->
+  <!-- Options -->
   <div class="card mb-4 p-3">
     <div class="section-heading">Options</div>
     <div class="d-flex flex-column gap-2">
-      <label class="card p-3 mb-0 d-flex flex-row align-items-start gap-3" style="cursor:pointer; box-shadow:none; border:1px solid #dee2e6 !important;">
-        <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="quality_mode" value="1">
-        <div>
-          <div class="fw-semibold">Quality</div>
-          <div class="form-text">Best display output. Disables audio and requires soldering a jumper.</div>
-        </div>
-      </label>
-      <label class="card p-3 mb-0 d-flex flex-row align-items-start gap-3" style="cursor:pointer; box-shadow:none; border:1px solid #dee2e6 !important;">
-        <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="quality_mode" value="2" checked>
-        <div>
-          <div class="fw-semibold">Convenience</div>
-          <div class="form-text">Audio works. No soldering needed. Recommended for most users.</div>
-        </div>
-      </label>
-      <!-- RTC sub-option, shown only when HAT is selected -->
-      <div id="rtc-option" style="display:none;">
-        <hr class="mb-4" />
-        <label class="card p-3 mb-0 d-flex flex-row align-items-center gap-3" style="cursor:pointer; box-shadow:none; border:1px solid #dee2e6 !important;">
-            <input class="form-check-input flex-shrink-0" type="checkbox" name="install_rtc" value="1">
+      <!-- RTC support, Adafruit boards only - Regular boards never get asked -->
+      <div id="rtc-option">
+        <label class="card p-3 mb-0 d-flex flex-row align-items-start gap-3" style="cursor:pointer; box-shadow:none; border:1px solid #dee2e6 !important;">
+            <input class="form-check-input flex-shrink-0" type="checkbox" name="install_rtc" value="1" id="rtc-input">
             <div>
             <div class="fw-semibold">Install real-time clock (RTC) support</div>
-            <div class="form-text">Required if you want accurate time without internet</div>
+            <div class="form-text">Adafruit boards carry the RTC chip. Required if you want accurate time without internet.</div>
             </div>
         </label>
       </div>
+      <label class="card p-3 mb-0 d-flex flex-row align-items-start gap-3" style="cursor:pointer; box-shadow:none; border:1px solid #dee2e6 !important;">
+          <input class="form-check-input flex-shrink-0" type="checkbox" name="reserve_core" value="1" checked>
+          <div>
+          <div class="fw-semibold">Reserve a CPU core for driving the display</div>
+          <div class="form-text">Reduces flicker when the system is busy with other work, at the cost of one core for general use. Multi-core Pis only.</div>
+          </div>
+      </label>
     </div>
   </div>
 
@@ -104,10 +102,14 @@
 </form>
 
 <script>
-  document.querySelectorAll('input[name="interface_type"]').forEach(radio => {
+  document.querySelectorAll('input[name="adapter_type"]').forEach(radio => {
     radio.addEventListener('change', () => {
-      document.getElementById('rtc-option').style.display =
-        document.getElementById('hat-radio').checked ? 'block' : 'none';
+      // Disabled inputs are not submitted, so a Regular selection never
+      // sends install_rtc to the install script, which now skips the RTC
+      // question for Regular boards.
+      const regular = document.getElementById('regular-radio').checked;
+      document.getElementById('rtc-option').style.display = regular ? 'none' : 'block';
+      document.getElementById('rtc-input').disabled = regular;
     });
   });
 </script>

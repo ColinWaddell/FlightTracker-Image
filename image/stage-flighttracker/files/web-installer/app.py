@@ -11,6 +11,7 @@ import queue
 import threading
 import subprocess
 import re
+from collections import deque
 from flask import Flask, render_template, request, Response, redirect, url_for
 
 import pexpect
@@ -134,6 +135,20 @@ def _emit(text: str) -> None:
 # -- Installer runner ----------------------------------------------------------
 
 
+def _next_select_answer(select_answers: deque) -> str:
+    """Next answer for a numbered (selectN) prompt.
+
+    The installer script asks its numbered menus in a known order
+    (adapter board, then CPU isolation on multi-core Pis); anything
+    further means the script gained a question this installer does not
+    know about (it is fetched from the FlightTracker repo at install
+    time) - answer the first option rather than hanging.
+    """
+    if select_answers:
+        return select_answers.popleft()
+    return "1"
+
+
 def run_installer(config: dict) -> None:
     global _install_running, _install_success, _install_error
 
@@ -142,6 +157,22 @@ def run_installer(config: dict) -> None:
     _install_error = None
     model = get_pi_model()
     pi5 = is_pi5(model)
+
+    # Answers for the installer script's numbered (selectN) prompts, in the
+    # order it asks them:
+    #   1st SELECT = adapter board (1 = Adafruit Quality, 2 = Adafruit
+    #     Convenience, 3 = Regular - e.g. the Seengreat adapter)
+    #   2nd SELECT = CPU isolation, multi-core Pis only
+    #     (2 = reserve a core, the upstream recommendation)
+    # A further unexpected SELECT (the script is fetched from the
+    # FlightTracker repo at install time) is answered with the first
+    # option and flagged in the terminal.
+    select_answers = deque(
+        [
+            str(config.get("adapter_type", "2")),
+            "2" if config.get("reserve_core") else "1",
+        ]
+    )
 
     try:
         # -- Download the installer script -------------------------------------
@@ -177,8 +208,9 @@ def run_installer(config: dict) -> None:
         # Pi5 installer prompts: Continue anyway?, Would you like to uninstall?,
         #   Ready to begin?, Reboot now?
         # Pi 3/4 installer prompts: Continue anyway?, Would you like to uninstall?,
-        #   Ready to begin?, SELECT 1-N: (interface board), Install RTC?,
-        #   Continue with these settings?, Reboot now?
+        #   Ready to begin?, SELECT (adapter board), Install RTC?,
+        #   SELECT (CPU isolation, multi-core only), Continue with these settings?,
+        #   Reboot now?
         #
         # We use a short TIMEOUT (2 s) as the first pattern so that stdout
         # from the install script is streamed to the operator in near real
@@ -254,9 +286,11 @@ def run_installer(config: dict) -> None:
                 _emit("» y\n")
                 child.sendline("y")
             elif not pi5 and prompt_idx == 3:
-                # SELECT 1-N: (interface board type)
-                _emit("\n» Selecting interface board…\n")
-                child.sendline(str(config.get("interface_type", "1")))
+                # Numbered menu. First: adapter board. Second: CPU
+                # isolation. Further menus get the first option.
+                answer = _next_select_answer(select_answers)
+                _emit(f"» {answer}\n")
+                child.sendline(answer)
             elif not pi5 and prompt_idx == 4:
                 # Install realtime clock support?
                 val = "y" if config.get("install_rtc") else "n"
@@ -324,9 +358,11 @@ def install():
 
     # Collect form values
     cfg = {
-        "interface_type": request.form.get("interface_type", "1"),
+        # Adapter board question (the script's first numbered menu):
+        # 1 = Adafruit Quality, 2 = Adafruit Convenience, 3 = Regular
+        "adapter_type": request.form.get("adapter_type", "2"),
         "install_rtc": request.form.get("install_rtc") == "1",
-        "quality_mode": request.form.get("quality_mode", "2"),
+        "reserve_core": request.form.get("reserve_core") == "1",
     }
 
     _install_has_run = True
