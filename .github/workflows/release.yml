@@ -284,7 +284,7 @@ jobs:
 
             ### After flashing
             1. Insert SD card, power on your Pi
-            2. Visit `http://flighttracker.local/` in your browser
+            2. Visit `http://flighttracker.local:8584/` in your browser
             3. Follow the on-screen installer
           files: |
             artifacts/image-arm64/flighttracker-os-arm64.img.xz

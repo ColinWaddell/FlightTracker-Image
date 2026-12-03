@@ -28,7 +28,7 @@ https://raw.githubusercontent.com/ColinWaddell/FlightTracker-Image/refs/heads/ma
 
 1. **Flash the image** - Either visit [flight-tracker.dev](https://flight-tracker.dev/) and click the big "Install with RPi Imager" button or open RPi Imager, paste the URL above, set your Wi-Fi in Advanced Options, then flash to an SD card.
 2. **Boot your Pi** - Insert the card and power on. The Pi connects to your Wi-Fi automatically using the credentials you set.
-3. **Open the installer** - Visit `http://flighttracker.local/:8584` in your browser (tweak the URL based on the hostname you gave the device). The web installer guides you through the rest.
+3. **Open the installer** - Visit `http://flighttracker.local:8584` in your browser (tweak the URL based on the hostname you gave the device). The web installer guides you through the rest.
 4. **Reboot and enjoy** - Hit Reboot when the installer finishes. FlightTracker starts automatically on the LED display.
 
 ![FlightTracker OS web installer](website/images/web-installer.png)
